@@ -18,6 +18,8 @@ source .venv/bin/activate
 
 Use x86-64 Linux with glibc 2.34 or newer and an NVIDIA driver that supports CUDA 13.2.
 
+On DGX Spark (Linux aarch64), install from source instead (see **Install from source** below); `pull` then selects the SM121 NVFP4 export.
+
 </details>
 
 <a id="amd-gpus-rocm"></a>
@@ -65,6 +67,9 @@ muse-inference pull glimmer_1_5 --variant cuda-int4-text-vision
 
 # CUDA NVFP4 (SM120 only)
 muse-inference pull glimmer_1_5 --variant cuda-nvfp4-text-vision
+
+# DGX Spark NVFP4 (SM121, Linux aarch64)
+muse-inference pull glimmer_1_5 --variant cuda-nvfp4-text-vision-sm121
 ```
 
 ## Other setup options
@@ -110,7 +115,7 @@ The launcher refuses a vision package whose recorded source differs from the mod
 <details>
 <summary>Install from source</summary>
 
-CUDA builds on Linux require Git, Make, the CUDA 13.2 toolkit, and a C++ toolchain with a GCC 12+ runtime. For a ROCm build, see [Building from source](docs/rocm.md#building-from-source).
+CUDA builds on Linux (x86-64, or aarch64 such as DGX Spark) require Git, Make, the CUDA 13.2 toolkit, and a C++ toolchain with a GCC 12+ runtime. For a ROCm build, see [Building from source](docs/rocm.md#building-from-source).
 On macOS, set up Xcode with the Metal toolchain:
 
 ```sh

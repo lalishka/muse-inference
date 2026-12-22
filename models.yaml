@@ -60,6 +60,33 @@ glimmer_1_5:
           dflash: true
           dflash_n_draft: 15
           context: 876544
+    # DGX Spark (GB10, SM121) runs Linux on aarch64: the exports' AOTI libraries are aarch64
+    # code with SM121 kernels, so they need their own folders.
+    cuda-aarch64:
+      platform: linux-aarch64
+      default_variant: cuda-nvfp4-text-sm121
+      variants:
+        cuda-nvfp4-text-sm121:
+          min_sm: 121
+          max_sm: 121
+          repo_id: *glimmer_1_5_repo
+          revision: main
+          directory: cuda-nvfp4-text-sm121
+          files: [model.pte, aoti_cuda_blob.ptd]
+          dflash: true
+          dflash_n_draft: 15
+          # The draft needs one 16-token block beyond the session context.
+          context: 1048560
+        cuda-nvfp4-text-vision-sm121:
+          min_sm: 121
+          max_sm: 121
+          repo_id: *glimmer_1_5_repo
+          revision: main
+          directory: cuda-nvfp4-text-vision-sm121
+          files: [model.pte, aoti_cuda_blob.ptd, pos_embed.bin]
+          dflash: true
+          dflash_n_draft: 15
+          context: 1048560
     native:
       platform: linux-x86_64
       default_variant: native-int4

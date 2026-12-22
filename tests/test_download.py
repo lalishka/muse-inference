@@ -1271,6 +1271,48 @@ def test_cuda_minimum_sm_applies_to_pulls_and_listing(hub, monkeypatch, capsys, 
         assert "cuda-int4-text [recommended]" in listing
 
 
+
+@pytest.mark.parametrize("sm", [None, 121])
+def test_dgx_spark_recommends_pulls_and_serves_the_sm121_nvfp4_export(hub, publish_snapshot, monkeypatch, capsys, sm):
+    monkeypatch.setattr(download.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(download.platform, "machine", lambda: "aarch64")
+    monkeypatch.setattr(download, "installed_backend", lambda: "cuda")
+    monkeypatch.setattr(download, "cuda_sm", lambda: sm)
+    variant = "cuda-nvfp4-text-sm121"
+    assert main(["pull", "glimmer", "--list"]) == 0
+    listing = capsys.readouterr().out
+    assert listing.count("[recommended]") == 1 and f"{variant} [recommended]" in listing
+    assert "cuda-nvfp4-text-vision-sm121" in listing
+    # The x86-64 exports' AOTI libraries cannot load on aarch64, so they are not offered.
+    assert "cuda-int4-text" not in listing and "cuda-nvfp4-text " not in listing
+
+    source = download._model_source("1.5")
+    assert source.directory == variant and source.min_sm == source.max_sm == 121
+    assert source.files == ["model.pte", "aoti_cuda_blob.ptd"]
+    names = [f"{variant}/{file}" for file in source.files]
+    publish_snapshot(*names)
+    assert main(["pull", "glimmer"]) == 0
+    assert_snapshot_pull(hub, source, names)
+    serve = Mock()
+    monkeypatch.setattr(runtime, "serve", serve)
+    assert main(["serve"]) == 0
+    model, settings = serve.call_args.args
+    assert model == hub.snapshot / names[0]
+    assert settings.dflash and settings.dflash_n_draft == 15 and settings.context == 1048560
+
+
+@pytest.mark.parametrize("sm,mismatch", [(90, "minimum SM121"), (130, "maximum SM121")])
+@pytest.mark.parametrize("variant", ["cuda-nvfp4-text-sm121", "cuda-nvfp4-text-vision-sm121"])
+def test_linux_aarch64_refuses_sm121_exports_on_other_gpus(hub, monkeypatch, capsys, sm, mismatch, variant):
+    monkeypatch.setattr(download.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(download.platform, "machine", lambda: "aarch64")
+    monkeypatch.setattr(download, "installed_backend", lambda: "cuda")
+    monkeypatch.setattr(download, "cuda_sm", lambda: sm)
+    assert main(["pull", "glimmer", "--variant", variant]) == 1
+    assert f"{variant} does not support SM{sm} ({mismatch})" in capsys.readouterr().err
+    download.snapshot_download.assert_not_called()
+    hub.api.model_info.assert_not_called()
+
 def test_cuda_catalog_refuses_inverted_sm_bounds():
     with pytest.raises(ValueError, match="min_sm cannot exceed max_sm"):
         model_catalog.ModelSource(repo_id="owner/repo", revision="abc", directory="export", min_sm=121, max_sm=120)
@@ -1704,7 +1746,8 @@ def test_backend_groups_are_one_per_platform_and_engine(tmp_path, monkeypatch, b
 def test_only_official_1_5_exports_follow_main():
     floating = {
         "metal-int4-text", "metal-int4-text-vision", "cuda-int4-text", "cuda-int4-text-vision",
-        "cuda-nvfp4-text", "cuda-nvfp4-text-vision", "native-int4",
+        "cuda-nvfp4-text", "cuda-nvfp4-text-vision", "cuda-nvfp4-text-sm121", "cuda-nvfp4-text-vision-sm121",
+        "native-int4",
     }
     for version, model in model_catalog.load_catalog().models.items():
         for variant, sources in model.variants.items():
